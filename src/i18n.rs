@@ -56,6 +56,7 @@ impl Language {
 }
 
 /// Complete localized UI strings for FerriWalk.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub struct Strings {
     pub app_title: &'static str,
     pub library_title: &'static str,

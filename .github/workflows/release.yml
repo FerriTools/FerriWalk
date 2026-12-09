@@ -22,15 +22,17 @@ jobs:
     name: Linux (tar.gz, DEB, RPM)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Resolve tag
         id: meta
         shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            TAG="${{ github.event.inputs.tag }}"
+            TAG="${INPUT_TAG}"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
@@ -58,13 +60,15 @@ jobs:
           strip target/release/ferriwalk
 
       - name: Package Linux tarball (.tar.gz)
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          mkdir -p dist staging/ferriwalk-${{ steps.meta.outputs.tag }}-x86_64-unknown-linux-gnu
-          cp target/release/ferriwalk staging/ferriwalk-${{ steps.meta.outputs.tag }}-x86_64-unknown-linux-gnu/
-          cp packaging/ferriwalk.desktop staging/ferriwalk-${{ steps.meta.outputs.tag }}-x86_64-unknown-linux-gnu/
-          cp README.md LICENSE staging/ferriwalk-${{ steps.meta.outputs.tag }}-x86_64-unknown-linux-gnu/
-          tar -C staging -czf dist/ferriwalk-${{ steps.meta.outputs.tag }}-x86_64-unknown-linux-gnu.tar.gz \
-            ferriwalk-${{ steps.meta.outputs.tag }}-x86_64-unknown-linux-gnu
+          mkdir -p "dist" "staging/ferriwalk-${TAG}-x86_64-unknown-linux-gnu"
+          cp target/release/ferriwalk "staging/ferriwalk-${TAG}-x86_64-unknown-linux-gnu/"
+          cp packaging/ferriwalk.desktop "staging/ferriwalk-${TAG}-x86_64-unknown-linux-gnu/"
+          cp README.md LICENSE "staging/ferriwalk-${TAG}-x86_64-unknown-linux-gnu/"
+          tar -C staging -czf "dist/ferriwalk-${TAG}-x86_64-unknown-linux-gnu.tar.gz" \
+            "ferriwalk-${TAG}-x86_64-unknown-linux-gnu"
 
       - name: Package Debian (.deb)
         run: |
@@ -95,33 +99,37 @@ jobs:
     container:
       image: archlinux:base-devel
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Resolve version
         id: meta
         shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            TAG="${{ github.event.inputs.tag }}"
+            TAG="${INPUT_TAG}"
           fi
           VER="${TAG#v}"
           VER="${VER//-/_}"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
 
       - name: Download Linux binary
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: linux-binary
           path: arch-build
 
       - name: Build Arch Linux package (.pkg.tar.zst)
+        env:
+          PKG_VER: ${{ steps.meta.outputs.version }}
         run: |
           cp packaging/arch/PKGBUILD arch-build/PKGBUILD
           cp packaging/ferriwalk.desktop arch-build/ferriwalk.desktop
           cp LICENSE README.md arch-build/
           chmod +x arch-build/ferriwalk
-          sed -i "s/^pkgver=.*/pkgver=${{ steps.meta.outputs.version }}/" arch-build/PKGBUILD
+          sed -i "s/^pkgver=.*/pkgver=${PKG_VER}/" arch-build/PKGBUILD
 
           useradd -m builder
           chown -R builder:builder arch-build
@@ -131,7 +139,7 @@ jobs:
           cp arch-build/*.pkg.tar.zst dist/
 
       - name: Upload Arch Linux package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: arch-package
           path: dist/*.pkg.tar.zst
@@ -146,15 +154,17 @@ jobs:
           - aarch64-apple-darwin
           - x86_64-apple-darwin
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Resolve tag
         id: meta
         shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            TAG="${{ github.event.inputs.tag }}"
+            TAG="${INPUT_TAG}"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
@@ -171,10 +181,14 @@ jobs:
         run: cargo build --release --target ${{ matrix.target }}
 
       - name: Package macOS .app bundle (.zip)
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          TARGET: ${{ matrix.target }}
         run: |
           APP_DIR="staging/FerriWalk.app"
           mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources" dist
-          cp "target/${{ matrix.target }}/release/ferriwalk" "${APP_DIR}/Contents/MacOS/ferriwalk"
+          cp "target/${TARGET}/release/ferriwalk" "${APP_DIR}/Contents/MacOS/ferriwalk"
           chmod +x "${APP_DIR}/Contents/MacOS/ferriwalk"
 
           cat > "${APP_DIR}/Contents/Info.plist" <<EOF
@@ -189,9 +203,9 @@ jobs:
             <key>CFBundleIdentifier</key>
             <string>com.ferritools.ferriwalk</string>
             <key>CFBundleVersion</key>
-            <string>${{ steps.meta.outputs.version }}</string>
+            <string>${VERSION}</string>
             <key>CFBundleShortVersionString</key>
-            <string>${{ steps.meta.outputs.version }}</string>
+            <string>${VERSION}</string>
             <key>CFBundleExecutable</key>
             <string>ferriwalk</string>
             <key>CFBundlePackageType</key>
@@ -203,7 +217,7 @@ jobs:
           EOF
 
           cp README.md LICENSE staging/
-          (cd staging && zip -r "../dist/ferriwalk-${{ steps.meta.outputs.tag }}-${{ matrix.target }}.zip" FerriWalk.app README.md LICENSE)
+          (cd staging && zip -r "../dist/ferriwalk-${TAG}-${TARGET}.zip" FerriWalk.app README.md LICENSE)
 
       - name: Upload macOS package
         uses: actions/upload-artifact@v4
@@ -215,17 +229,19 @@ jobs:
     name: Windows (x86_64)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Resolve tag
         id: meta
         shell: pwsh
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
           $tag = $env:GITHUB_REF_NAME
           if ($env:GITHUB_EVENT_NAME -eq "workflow_dispatch") {
-            $tag = "${{ github.event.inputs.tag }}"
+            $tag = $env:INPUT_TAG
           }
-          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$tag" -Encoding utf8
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -238,8 +254,10 @@ jobs:
 
       - name: Package Windows executable (.zip)
         shell: pwsh
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          $tag = "${{ steps.meta.outputs.tag }}"
+          $tag = $env:TAG
           $stage = "staging\ferriwalk-$tag-x86_64-pc-windows-msvc"
           New-Item -ItemType Directory -Force -Path $stage, "dist" | Out-Null
           Copy-Item "target\x86_64-pc-windows-msvc\release\ferriwalk.exe" $stage
@@ -247,7 +265,7 @@ jobs:
           Compress-Archive -Path "$stage\*" -DestinationPath "dist\ferriwalk-$tag-x86_64-pc-windows-msvc.zip" -Force
 
       - name: Upload Windows package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-package
           path: dist/*.zip
@@ -260,15 +278,17 @@ jobs:
       - name: Resolve tag
         id: meta
         shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            TAG="${{ github.event.inputs.tag }}"
+            TAG="${INPUT_TAG}"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Download all release artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: release-assets
           merge-multiple: true
@@ -278,7 +298,7 @@ jobs:
         run: sha256sum * > SHA256SUMS.txt
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: FerriWalk ${{ steps.meta.outputs.tag }}

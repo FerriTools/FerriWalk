@@ -4,6 +4,7 @@ use egui::Context;
 use crate::i18n::Language;
 
 /// Commands sent from the System Tray menu/icon back to the FerriWalk UI.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayCommand {
     ToggleVisible,
@@ -15,6 +16,7 @@ pub enum TrayCommand {
 }
 
 /// Snapshot of playback, visibility, and language state reflected in the System Tray.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrayState {
     pub is_playing: bool,
