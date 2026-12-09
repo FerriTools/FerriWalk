@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FerriWalk
+Comment=Walkman-inspired MP3 player with a cassette tape library
+Exec=/usr/bin/ferriwalk
+Icon=ferriwalk
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+StartupWMClass=ferriwalk

@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FerriWalk — Native Rust Cassette Walkman MP3 Player</title>
+  <meta name="description" content="A tactile, 60 FPS Walkman-inspired MP3 player written in native Rust with a cassette tape library, 5-band graphic equalizer, 6 retro skins, and SQLite offline-first caching." />
+  <meta name="theme-color" content="#0d111a" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c1018;
+      --surface: #141a26;
+      --surface-2: #1c2435;
+      --border: rgba(148, 178, 224, 0.16);
+      --text: #eef3fb;
+      --muted: #98a8c4;
+      --accent: #3d82e6;
+      --amber: #f5ae3a;
+      --wm-body: #1e3e72;
+      --wm-strip: #a8b2c0;
+      --wm-border: #5c86c4;
+      --wm-lcd: #849e80;
+      --wm-lcd-ink: #162418;
+      --wm-bass: #f27222;
+      --wm-text: #ecf2fa;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(900px 500px at 80% -10%, rgba(61, 130, 230, 0.22), transparent 60%),
+        radial-gradient(700px 420px at 10% 10%, rgba(242, 114, 34, 0.14), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: min(1120px, 100% - 2.5rem);
+      margin-inline: auto;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(14px);
+      background: rgba(12, 16, 24, 0.78);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.9rem 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      font-size: 1.05rem;
+    }
+
+    .brand-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #1e3e72 0%, #3d82e6 100%);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 14px rgba(30, 62, 114, 0.5);
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.35rem 0.6rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .lang-btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.68rem 1.2rem;
+      border-radius: 10px;
+      font-weight: 650;
+      font-size: 0.92rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(148, 178, 224, 0.42);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3576d8, #2358b0);
+      border-color: rgba(146, 194, 255, 0.45);
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(53, 118, 216, 0.35);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #4285e8, #2b66c8);
+    }
+
+    /* Hero */
+    .hero {
+      padding: clamp(3rem, 7vw, 5.5rem) 0 4rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+      gap: clamp(2rem, 5vw, 4rem);
+      align-items: center;
+    }
+
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; }
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.32rem 0.78rem;
+      border-radius: 999px;
+      background: rgba(61, 130, 230, 0.14);
+      border: 1px solid rgba(92, 154, 245, 0.35);
+      color: #a9ccf8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      margin-bottom: 1.1rem;
+    }
+
+    h1 {
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      margin-bottom: 1.1rem;
+    }
+
+    h1 span {
+      background: linear-gradient(90deg, #8ec5ff, #f5ae3a);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-sub {
+      font-size: 1.08rem;
+      color: var(--muted);
+      max-width: 54ch;
+      margin-bottom: 1.8rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      margin-bottom: 1.8rem;
+    }
+
+    .skin-picker {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .swatch:hover,
+    .swatch[aria-pressed="true"] {
+      transform: scale(1.16);
+      border-color: #fff;
+    }
+
+    /* Interactive Walkman Mockup */
+    .walkman-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .walkman {
+      width: min(360px, 100%);
+      position: relative;
+      padding-top: 26px;
+    }
+
+    .wm-keys {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+      padding: 0 22px;
+      position: relative;
+      z-index: 1;
+      margin-bottom: -8px;
+    }
+
+    .wm-key {
+      height: 30px;
+      border-radius: 6px 6px 0 0;
+      border: 1px solid rgba(0, 0, 0, 0.4);
+      background: #c6cedb;
+      color: #1a1f29;
+      font-family: ui-monospace, monospace;
+      font-size: 0.62rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.14s ease;
+    }
+
+    .wm-key.active { transform: translateY(5px); filter: brightness(0.92); }
+    .wm-key.eject { background: #e47230; color: #fff; }
+
+    .wm-body {
+      position: relative;
+      z-index: 2;
+      background: var(--wm-body);
+      border: 2px solid var(--wm-border);
+      border-radius: 20px;
+      padding: 16px 18px 18px 28px;
+      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      overflow: hidden;
+      transition: background 0.25s ease, border-color 0.25s ease;
+    }
+
+    .wm-body::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 14px;
+      background: var(--wm-strip);
+      border-right: 1px solid rgba(0, 0, 0, 0.35);
+      transition: background 0.25s ease;
+    }
+
+    .wm-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      color: var(--wm-text);
+    }
+
+    .wm-brand {
+      font-family: ui-monospace, monospace;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 0.08em;
+    }
+
+    .wm-led {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.68rem;
+      opacity: 0.9;
+    }
+
+    .wm-led-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ff4c34;
+      box-shadow: 0 0 10px #ff4c34;
+    }
+
+    .wm-bay {
+      background: #10141c;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-radius: 12px;
+      padding: 12px;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .cassette {
+      background: #22252c;
+      border: 1.5px solid #484e5c;
+      border-radius: 10px;
+      padding: 10px 12px 12px;
+      position: relative;
+    }
+
+    .cassette-label {
+      background: #efe7d6;
+      border-radius: 5px;
+      padding: 6px 9px 10px;
+      color: #1f1c18;
+      position: relative;
+    }
+
+    .cassette-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .side-a {
+      background: #1f1c18;
+      color: #efe7d6;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.68rem;
+      margin-right: 6px;
+    }
+
+    .cassette-stripes {
+      height: 8px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, #e05c2a 0 60%, #f0a638 60% 100%);
+      margin: 6px 0 8px;
+    }
+
+    .tape-window {
+      background: #111216;
+      border-radius: 6px;
+      padding: 8px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .reel {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #181a20 0 36%, #eae8e0 37% 62%, #2c1c16 63% 100%);
+      border: 2px solid #4e3326;
+      position: relative;
+      animation: spin 3.2s linear infinite;
+    }
+
+    .reel::after {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border-radius: 50%;
+      border: 2px dashed #eae8e0;
+    }
+
+    .walkman.paused .reel { animation-play-state: paused; }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .wm-lcd {
+      background: var(--wm-lcd);
+      color: var(--wm-lcd-ink);
+      border-radius: 7px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin-bottom: 12px;
+      border: 2px solid rgba(0, 0, 0, 0.35);
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .wm-lcd-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .wm-lcd-track {
+      font-size: 0.88rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 6px;
+    }
+
+    .wm-bar {
+      height: 6px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .wm-bar-fill {
+      width: 62%;
+      height: 100%;
+      background: var(--wm-lcd-ink);
+    }
+
+    .wm-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .wm-bass {
+      background: var(--wm-bass);
+      color: #fff;
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 7px 11px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .wm-vu {
+      flex: 1;
+      background: #10141e;
+      border-radius: 6px;
+      padding: 6px 8px;
+      display: grid;
+      gap: 4px;
+    }
+
+    .vu-row {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 3px;
+    }
+
+    .vu-seg {
+      height: 5px;
+      border-radius: 1px;
+      background: #40da7e;
+      animation: vu-pulse 1.1s ease-in-out infinite alternate;
+    }
+
+    .vu-seg:nth-child(n+7) { background: #f8ba30; }
+    .vu-seg:nth-child(n+9) { background: #f54438; opacity: 0.35; }
+    .walkman.paused .vu-seg { opacity: 0.18; animation: none; }
+
+    @keyframes vu-pulse {
+      from { opacity: 0.45; }
+      to { opacity: 1; }
+    }
+
+    /* Features */
+    section { padding: 3.5rem 0; }
+
+    .section-title {
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.02em;
+    }
+
+    .section-sub {
+      color: var(--muted);
+      margin-bottom: 2rem;
+      max-width: 60ch;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.15rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.4rem;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: rgba(120, 168, 240, 0.42);
+      transform: translateY(-2px);
+    }
+
+    .card-tag {
+      font-family: ui-monospace, monospace;
+      font-size: 0.74rem;
+      color: var(--amber);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    .card h3 {
+      font-size: 1.08rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .card p {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    /* Install */
+    .install-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.6rem;
+      display: grid;
+      gap: 1rem;
+    }
+
+    pre {
+      background: #0a0d14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      color: #c8dcfa;
+    }
+
+    .install-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem 0 3rem;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reel, .vu-seg { animation: none; }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <span class="brand-badge" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+            <circle cx="8" cy="12" r="2"></circle>
+            <circle cx="16" cy="12" r="2"></circle>
+            <path d="M8 14h8"></path>
+          </svg>
+        </span>
+        FERRIWALK
+      </a>
+      <div class="nav-right">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
+          <button class="lang-btn" data-lang="es" aria-pressed="false">ES</button>
+          <button class="lang-btn" data-lang="ca" aria-pressed="false">CA</button>
+        </div>
+        <a class="btn btn-primary" href="https://github.com/FerriTools/FerriWalk" target="_blank" rel="noopener">
+          GitHub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div class="pill" data-i18n="pill">100% NATIVE RUST • 60 FPS • MIT LICENSE</div>
+        <h1 data-i18n="heroTitle">Your MP3 library, reimagined as <span>physical cassette tapes</span>.</h1>
+        <p class="hero-sub" data-i18n="heroSub">
+          FerriWalk is a tactile, Walkman-inspired desktop music player built in native Rust. Browse albums inside acrylic jewel cases, drop tapes into the deck with smooth mechanical animations, and sculpt your sound with a real-time 5-band biquad equalizer.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/FerriTools/FerriWalk" target="_blank" rel="noopener" data-i18n="ctaGithub">View on GitHub</a>
+          <a class="btn" href="#install" data-i18n="ctaInstall">Build from source</a>
+        </div>
+        <div class="skin-picker">
+          <span data-i18n="trySkin">Try a Walkman skin:</span>
+          <button class="swatch" data-skin="blue" style="background:#1e3e72" aria-label="TPS-L2 Blue" aria-pressed="true"></button>
+          <button class="swatch" data-skin="yellow" style="background:#e4b61a" aria-label="Sports Yellow" aria-pressed="false"></button>
+          <button class="swatch" data-skin="black" style="background:#1c1e24" aria-label="DD9 Stealth Black" aria-pressed="false"></button>
+          <button class="swatch" data-skin="silver" style="background:#aeb6c2" aria-label="WM-20 Silver" aria-pressed="false"></button>
+          <button class="swatch" data-skin="red" style="background:#9a1c2a" aria-label="WM-2 Crimson Red" aria-pressed="false"></button>
+          <button class="swatch" data-skin="cyber" style="background:#302258" aria-label="Y2K Cyber" aria-pressed="false"></button>
+        </div>
+      </div>
+
+      <div class="walkman-wrap">
+        <div class="walkman" id="demoWalkman">
+          <div class="wm-keys">
+            <button class="wm-key" type="button" aria-label="Rewind">REW</button>
+            <button class="wm-key active" id="demoPlayBtn" type="button" aria-label="Play / Pause">PLAY</button>
+            <button class="wm-key" type="button" aria-label="Fast Forward">FF</button>
+            <button class="wm-key" id="demoPauseBtn" type="button" aria-label="Pause">PAUSE</button>
+            <button class="wm-key" type="button" aria-label="Stop">STOP</button>
+            <button class="wm-key eject" type="button" aria-label="Eject">EJECT</button>
+          </div>
+          <div class="wm-body">
+            <div class="wm-top">
+              <div class="wm-brand">FERRIWALK</div>
+              <div class="wm-led"><span class="wm-led-dot"></span>OPR / BATT</div>
+            </div>
+            <div class="wm-bay">
+              <div class="cassette">
+                <div class="cassette-label">
+                  <div class="cassette-head">
+                    <span><span class="side-a">A</span>Discovery</span>
+                    <span style="color:#e05c2a;font-family:ui-monospace,monospace;">C-60</span>
+                  </div>
+                  <div style="font-size:0.68rem;opacity:0.75;">Daft Punk</div>
+                  <div class="cassette-stripes"></div>
+                  <div class="tape-window">
+                    <div class="reel"></div>
+                    <div class="reel"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="wm-lcd">
+              <div class="wm-lcd-top">
+                <span id="demoStatus">PLAY</span>
+                <span>TRK 01/14</span>
+                <span>02:14 / 05:20</span>
+              </div>
+              <div class="wm-lcd-track">One More Time — Daft Punk</div>
+              <div class="wm-bar"><div class="wm-bar-fill"></div></div>
+            </div>
+            <div class="wm-bottom">
+              <div class="wm-bass">MEGA BASS</div>
+              <div class="wm-vu" aria-hidden="true">
+                <div class="vu-row">
+                  <span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span>
+                  <span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span>
+                </div>
+                <div class="vu-row">
+                  <span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span>
+                  <span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span><span class="vu-seg"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 class="section-title" data-i18n="featTitle">Crafted like classic hardware. Powered by Rust.</h2>
+      <p class="section-sub" data-i18n="featSub">Zero Electron bloat. Instant startup, smooth GPU vector animations, and offline-first SQLite caching.</p>
+      <div class="grid">
+        <article class="card">
+          <div class="card-tag">LIBRARY</div>
+          <h3 data-i18n="f1Title">Jewel Cases &amp; Cassette Tapes</h3>
+          <p data-i18n="f1Desc">Full albums live inside clear acrylic Norelco jewel cases with cover art; single tracks appear as bare cassettes. Single-click to inspect tracks, double-click to swap tapes.</p>
+        </article>
+        <article class="card">
+          <div class="card-tag">DSP AUDIO</div>
+          <h3 data-i18n="f2Title">Real-Time 5-Band Graphic EQ</h3>
+          <p data-i18n="f2Desc">True stereo biquad peaking filters (60 Hz to 14 kHz), 7 classic presets, real MEGA BASS low-end boost, soft analog saturation, and a lock-free stereo LED VU meter.</p>
+        </article>
+        <article class="card">
+          <div class="card-tag">CUSTOMIZATION</div>
+          <h3 data-i18n="f3Title">6 Walkman Skins &amp; Transparent Mini Mode</h3>
+          <p data-i18n="f3Desc">Switch between TPS-L2 Blue, Sports Yellow, DD9 Black, Silver, Crimson, and Y2K skins. Hide the library and collapse the LCD to float a transparent mini Walkman on your desktop.</p>
+        </article>
+        <article class="card">
+          <div class="card-tag">OFFLINE-FIRST</div>
+          <h3 data-i18n="f4Title">SQLite Cache for Local &amp; Cloud Mounts</h3>
+          <p data-i18n="f4Desc">Background folder scanning stores metadata and compressed cover art in SQLite. Startup never touches slow network or rclone/OneDrive mounts until you play a tape.</p>
+        </article>
+        <article class="card">
+          <div class="card-tag">LINUX DESKTOP</div>
+          <h3 data-i18n="f5Title">Wayland/X11 Tray &amp; Borderless Window</h3>
+          <p data-i18n="f5Desc">Borderless chassis with custom window controls, automatic Wayland .desktop icon setup, and a native System Tray to control playback while minimized at near-0% CPU.</p>
+        </article>
+        <article class="card">
+          <div class="card-tag">MULTILINGUAL</div>
+          <h3 data-i18n="f6Title">English, Castellano &amp; Català</h3>
+          <p data-i18n="f6Desc">Switch languages live from the toolbar with zero restarts, filter by artist, year, or format, and enjoy hover-animated vector icons inspired by AnimateIcons.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2 class="section-title" data-i18n="instTitle">Run FerriWalk in seconds</h2>
+      <p class="section-sub" data-i18n="instSub">Requires Rust 1.85+ and standard Linux audio/display dev libraries (ALSA &amp; D-Bus).</p>
+      <div class="install-box">
+        <pre id="installCmd">git clone https://github.com/FerriTools/FerriWalk.git
+cd FerriWalk
+cargo run --release</pre>
+        <div class="install-footer">
+          <span data-i18n="instNote">Supports MP3, FLAC, OGG, WAV, and M4A out of the box.</span>
+          <button class="btn" id="copyBtn" type="button" data-i18n="copyBtn">Copy command</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <span>FerriWalk © 2026 FerriTools — MIT License</span>
+      <a href="https://github.com/FerriTools/FerriWalk" target="_blank" rel="noopener">github.com/FerriTools/FerriWalk</a>
+    </div>
+  </footer>
+
+  <script>
+    const translations = {
+      en: {
+        pill: "100% NATIVE RUST • 60 FPS • MIT LICENSE",
+        heroTitle: "Your MP3 library, reimagined as <span>physical cassette tapes</span>.",
+        heroSub: "FerriWalk is a tactile, Walkman-inspired desktop music player built in native Rust. Browse albums inside acrylic jewel cases, drop tapes into the deck with smooth mechanical animations, and sculpt your sound with a real-time 5-band biquad equalizer.",
+        ctaGithub: "View on GitHub",
+        ctaInstall: "Build from source",
+        trySkin: "Try a Walkman skin:",
+        featTitle: "Crafted like classic hardware. Powered by Rust.",
+        featSub: "Zero Electron bloat. Instant startup, smooth GPU vector animations, and offline-first SQLite caching.",
+        f1Title: "Jewel Cases & Cassette Tapes",
+        f1Desc: "Full albums live inside clear acrylic Norelco jewel cases with cover art; single tracks appear as bare cassettes. Single-click to inspect tracks, double-click to swap tapes.",
+        f2Title: "Real-Time 5-Band Graphic EQ",
+        f2Desc: "True stereo biquad peaking filters (60 Hz to 14 kHz), 7 classic presets, real MEGA BASS low-end boost, soft analog saturation, and a lock-free stereo LED VU meter.",
+        f3Title: "6 Walkman Skins & Transparent Mini Mode",
+        f3Desc: "Switch between TPS-L2 Blue, Sports Yellow, DD9 Black, Silver, Crimson, and Y2K skins. Hide the library and collapse the LCD to float a transparent mini Walkman on your desktop.",
+        f4Title: "SQLite Cache for Local & Cloud Mounts",
+        f4Desc: "Background folder scanning stores metadata and compressed cover art in SQLite. Startup never touches slow network or rclone/OneDrive mounts until you play a tape.",
+        f5Title: "Wayland/X11 Tray & Borderless Window",
+        f5Desc: "Borderless chassis with custom window controls, automatic Wayland .desktop icon setup, and a native System Tray to control playback while minimized at near-0% CPU.",
+        f6Title: "English, Castellano & Català",
+        f6Desc: "Switch languages live from the toolbar with zero restarts, filter by artist, year, or format, and enjoy hover-animated vector icons inspired by AnimateIcons.",
+        instTitle: "Run FerriWalk in seconds",
+        instSub: "Requires Rust 1.85+ and standard Linux audio/display libraries (ALSA & D-Bus).",
+        instNote: "Supports MP3, FLAC, OGG, WAV, and M4A out of the box.",
+        copyBtn: "Copy command",
+        copied: "Copied!"
+      },
+      es: {
+        pill: "100% RUST NATIVO • 60 FPS • LICENCIA MIT",
+        heroTitle: "Tu librería MP3, convertida en <span>cintas de cassette físicas</span>.",
+        heroSub: "FerriWalk es un reproductor de escritorio estilo Walkman hecho en Rust nativo. Explora discos en sus estuches acrílicos, cambia cintas con animaciones mecánicas fluidas y ajusta el sonido con un ecualizador gráfico real de 5 bandas.",
+        ctaGithub: "Ver en GitHub",
+        ctaInstall: "Compilar desde código",
+        trySkin: "Prueba una skin de Walkman:",
+        featTitle: "Diseñado como hardware clásico. Impulsado por Rust.",
+        featSub: "Sin Electron. Arranque instantáneo, animaciones vectoriales por GPU y caché SQLite offline-first.",
+        f1Title: "Estuches de Cassette y Singles",
+        f1Desc: "Los álbumes se muestran en cajas acrílicas transparentes con su carátula y los singles como cintas sueltas. Un clic muestra las pistas y doble clic carga la cinta.",
+        f2Title: "Ecualizador Gráfico Real de 5 Bandas",
+        f2Desc: "Filtros biquad estéreo reales (60 Hz a 14 kHz), 7 presets clásicos, realce MEGA BASS, saturación suave y medidor VU LED estéreo en tiempo real.",
+        f3Title: "6 Skins y Modo Mini Transparente",
+        f3Desc: "Alterna entre TPS-L2 Azul, Sports Amarillo, DD9 Negro, Plata, Rojo y Y2K. Oculta la librería y la pantalla inferior para dejar flotando un mini Walkman transparente.",
+        f4Title: "Caché SQLite ideal para rclone / OneDrive",
+        f4Desc: "El escaneo en segundo plano guarda metadatos y carátulas en SQLite. Al arrancar no toca unidades externas ni montajes remotos hasta que reproduces una cinta.",
+        f5Title: "System Tray Wayland/X11 y Ventana sin Bordes",
+        f5Desc: "Chasis sin barra del sistema, instalación automática del icono en Wayland y bandeja del sistema para controlar la música minimizado casi al 0 % de CPU.",
+        f6Title: "Inglés, Castellano y Catalán",
+        f6Desc: "Cambia de idioma al instante sin reiniciar, filtra por artista, año o formato y disfruta de iconos vectoriales animados al pasar el ratón.",
+        instTitle: "Ejecuta FerriWalk en segundos",
+        instSub: "Requiere Rust 1.85+ y librerías estándar de audio/escritorio en Linux (ALSA y D-Bus).",
+        instNote: "Compatible con MP3, FLAC, OGG, WAV y M4A de serie.",
+        copyBtn: "Copiar comando",
+        copied: "¡Copiado!"
+      },
+      ca: {
+        pill: "100% RUST NATIU • 60 FPS • LLICÈNCIA MIT",
+        heroTitle: "La teva llibreria MP3, convertida en <span>cintes de casset físiques</span>.",
+        heroSub: "FerriWalk és un reproductor d'escriptori estil Walkman fet en Rust natiu. Explora discos dins dels seus estoigs acrílics, canvia cintes amb animacions mecàniques fluides i ajusta el so amb un equalitzador gràfic real de 5 bandes.",
+        ctaGithub: "Veure a GitHub",
+        ctaInstall: "Compilar des del codi",
+        trySkin: "Prova una skin de Walkman:",
+        featTitle: "Dissenyat com maquinari clàssic. Impulsat per Rust.",
+        featSub: "Sense Electron. Arrencada instantània, animacions vectorials per GPU i memòria cau SQLite offline-first.",
+        f1Title: "Estoigs de Casset i Singles",
+        f1Desc: "Els àlbums es mostren en caixes acríliques transparents amb caràtula i els singles com a cintes soltes. Un clic mostra les pistes i doble clic carrega la cinta.",
+        f2Title: "Equalitzador Gràfic Real de 5 Bandes",
+        f2Desc: "Filtres biquad estèreo reals (60 Hz a 14 kHz), 7 presets clàssics, realç MEGA BASS, saturació suau i mesurador VU LED estèreo en temps real.",
+        f3Title: "6 Skins i Mode Mini Transparent",
+        f3Desc: "Alterna entre TPS-L2 Blau, Sports Groc, DD9 Negre, Plata, Vermell i Y2K. Amaga la llibreria i la pantalla inferior per deixar flotant un mini Walkman transparent.",
+        f4Title: "Memòria cau SQLite ideal per a rclone / OneDrive",
+        f4Desc: "L'escaneig en segon pla desa metadades i caràtules a SQLite. En arrencar no toca unitats externes ni muntatges remots fins que reprodueixes una cinta.",
+        f5Title: "Safata del Sistema Wayland/X11 i Finestra sense Vores",
+        f5Desc: "Xassís sense barra del sistema, configuració automàtica de la icona a Wayland i safata del sistema per controlar la música minimitzat gairebé al 0 % de CPU.",
+        f6Title: "Anglès, Castellà i Català",
+        f6Desc: "Canvia d'idioma a l'instant sense reiniciar, filtra per artista, any o format i gaudeix d'icones vectorials animades en passar el ratolí.",
+        instTitle: "Executa FerriWalk en segons",
+        instSub: "Requereix Rust 1.85+ i llibreries estàndard d'àudio/escriptori a Linux (ALSA i D-Bus).",
+        instNote: "Compatible amb MP3, FLAC, OGG, WAV i M4A de sèrie.",
+        copyBtn: "Copiar ordre",
+        copied: "Copiat!"
+      }
+    };
+
+    const skins = {
+      blue:   { body: "#1e3e72", strip: "#a8b2c0", border: "#5c86c4", lcd: "#849e80", ink: "#162418", bass: "#f27222", text: "#ecf2fa" },
+      yellow: { body: "#e4b61a", strip: "#2c2e34", border: "#fad64e", lcd: "#9aac90", ink: "#141c14", bass: "#da382a", text: "#181a1e" },
+      black:  { body: "#1c1e24", strip: "#363a42", border: "#545a66", lcd: "#c48e3e", ink: "#261608", bass: "#d02e38", text: "#e8c67e" },
+      silver: { body: "#aeb6c2", strip: "#5c6472", border: "#e4eaf2", lcd: "#8aaec2", ink: "#0e1e2e", bass: "#2a7cda", text: "#181e2a" },
+      red:    { body: "#9a1c2a", strip: "#c4cad4", border: "#d85664", lcd: "#90a88e", ink: "#142218", bass: "#eea82a", text: "#f8f2ee" },
+      cyber:  { body: "#302258", strip: "#24acc4", border: "#68d4ec", lcd: "#58c6d6", ink: "#0e1a2a", bass: "#ec449c", text: "#eaf8ff" }
+    };
+
+    let currentLang = "en";
+    const browserLang = (navigator.language || "en").slice(0, 2).toLowerCase();
+    if (translations[browserLang]) currentLang = browserLang;
+
+    function applyLang(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      const dict = translations[lang];
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.innerHTML = dict[key];
+      });
+      document.querySelectorAll(".lang-btn").forEach((btn) => {
+        btn.setAttribute("aria-pressed", btn.dataset.lang === lang ? "true" : "false");
+      });
+    }
+
+    document.querySelectorAll(".lang-btn").forEach((btn) => {
+      btn.addEventListener("click", () => applyLang(btn.dataset.lang));
+    });
+
+    document.querySelectorAll(".swatch").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const s = skins[btn.dataset.skin];
+        const root = document.documentElement.style;
+        root.setProperty("--wm-body", s.body);
+        root.setProperty("--wm-strip", s.strip);
+        root.setProperty("--wm-border", s.border);
+        root.setProperty("--wm-lcd", s.lcd);
+        root.setProperty("--wm-lcd-ink", s.ink);
+        root.setProperty("--wm-bass", s.bass);
+        root.setProperty("--wm-text", s.text);
+        document.querySelectorAll(".swatch").forEach((b) =>
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false")
+        );
+      });
+    });
+
+    const walkman = document.getElementById("demoWalkman");
+    const playBtn = document.getElementById("demoPlayBtn");
+    const pauseBtn = document.getElementById("demoPauseBtn");
+    const demoStatus = document.getElementById("demoStatus");
+
+    function setPlaying(playing) {
+      walkman.classList.toggle("paused", !playing);
+      playBtn.classList.toggle("active", playing);
+      pauseBtn.classList.toggle("active", !playing);
+      demoStatus.textContent = playing ? "PLAY" : "PAUSE";
+    }
+    playBtn.addEventListener("click", () => setPlaying(true));
+    pauseBtn.addEventListener("click", () => setPlaying(false));
+
+    const copyBtn = document.getElementById("copyBtn");
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById("installCmd").textContent);
+        copyBtn.textContent = translations[currentLang].copied;
+        setTimeout(() => { copyBtn.textContent = translations[currentLang].copyBtn; }, 1600);
+      } catch {}
+    });
+
+    applyLang(currentLang);
+  </script>
+</body>
+</html>
