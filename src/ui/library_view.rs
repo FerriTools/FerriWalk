@@ -1,5 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
+use animateicons_egui::Icon;
 use egui::{
     Align, Color32, ComboBox, CornerRadius, CursorIcon, FontId, Frame, Layout, Margin, RichText,
     ScrollArea, Sense, Stroke, TextureHandle, Ui, Vec2,
@@ -9,11 +10,7 @@ use crate::i18n::{Language, Strings};
 use crate::library::ScanProgress;
 use crate::models::{Album, format_time};
 use crate::ui::cassette::{CassetteRenderParams, paint_cassette, paint_cassette_case};
-use crate::ui::icons::{
-    hover_anim_t, paint_chevron_icon, paint_close_icon, paint_folder_plus_icon,
-    paint_maximize_icon, paint_minimize_icon, paint_music_note_icon, paint_palette_icon,
-    paint_refresh_icon, paint_search_icon, paint_trash_icon,
-};
+use crate::ui::icons::paint_animated_icon;
 
 /// Filter by release format: full multi-track albums (jewel case) vs single tracks (bare cassette).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -186,19 +183,16 @@ pub fn show_library_panel(
             } else {
                 Color32::from_rgb(38, 44, 58)
             };
-            let close_t = hover_anim_t(
-                ui.ctx(),
-                ui.scope_id().with("lib_close_anim"),
-                close_resp.hovered(),
-                0.5,
-            );
             ui.painter()
                 .rect_filled(close_rect, CornerRadius::same(5), close_bg);
-            paint_close_icon(
+            paint_animated_icon(
+                ui.ctx(),
                 ui.painter(),
+                ui.scope_id().with("lib_close_anim"),
                 close_rect.shrink(4.0),
+                Icon::LuX,
                 Color32::from_rgb(240, 244, 250),
-                close_t,
+                close_resp.hovered(),
             );
             if close_resp.on_hover_text(tr.walkman_close_tip).clicked() {
                 actions.push(LibraryAction::CloseApp);
@@ -212,20 +206,20 @@ pub fn show_library_panel(
             } else {
                 Color32::from_rgb(38, 44, 58)
             };
-            let max_t = hover_anim_t(
-                ui.ctx(),
-                ui.scope_id().with("lib_max_anim"),
-                max_resp.hovered(),
-                0.55,
-            );
             ui.painter()
                 .rect_filled(max_rect, CornerRadius::same(5), max_bg);
-            paint_maximize_icon(
+            paint_animated_icon(
+                ui.ctx(),
                 ui.painter(),
+                ui.scope_id().with("lib_max_anim"),
                 max_rect.shrink(4.0),
-                is_maximized,
+                if is_maximized {
+                    Icon::LuMinimize2
+                } else {
+                    Icon::LuMaximize2
+                },
                 Color32::from_rgb(232, 238, 248),
-                max_t,
+                max_resp.hovered(),
             );
             if max_resp
                 .on_hover_text(if is_maximized {
@@ -246,19 +240,16 @@ pub fn show_library_panel(
             } else {
                 Color32::from_rgb(38, 44, 58)
             };
-            let min_t = hover_anim_t(
-                ui.ctx(),
-                ui.scope_id().with("lib_min_anim"),
-                min_resp.hovered(),
-                0.5,
-            );
             ui.painter()
                 .rect_filled(min_rect, CornerRadius::same(5), min_bg);
-            paint_minimize_icon(
+            paint_animated_icon(
+                ui.ctx(),
                 ui.painter(),
+                ui.scope_id().with("lib_min_anim"),
                 min_rect.shrink(4.0),
+                Icon::LuMinus,
                 Color32::from_rgb(232, 238, 248),
-                min_t,
+                min_resp.hovered(),
             );
             if min_resp.on_hover_text(tr.walkman_minimize_tip).clicked() {
                 actions.push(LibraryAction::MinimizeToTray);
@@ -318,7 +309,7 @@ pub fn show_library_panel(
                 Color32::from_rgb(42, 92, 166),
                 Color32::from_rgb(56, 114, 198),
                 Color32::from_rgb(246, 250, 255),
-                paint_folder_plus_icon,
+                Icon::HuFolderAdd,
             )
             .on_hover_text(tr.btn_add_folder_tip)
             .clicked()
@@ -335,7 +326,7 @@ pub fn show_library_panel(
                 Color32::from_rgb(38, 48, 66),
                 Color32::from_rgb(52, 66, 90),
                 Color32::from_rgb(232, 238, 248),
-                paint_music_note_icon,
+                Icon::LuMusic,
             )
             .on_hover_text(tr.btn_add_files_tip)
             .clicked()
@@ -353,7 +344,7 @@ pub fn show_library_panel(
                     Color32::from_rgb(34, 42, 56),
                     Color32::from_rgb(48, 60, 80),
                     Color32::from_rgb(216, 224, 238),
-                    paint_refresh_icon,
+                    Icon::LuRefreshCw,
                 )
                 .on_hover_text(tr.btn_rescan_tip)
                 .clicked()
@@ -371,7 +362,7 @@ pub fn show_library_panel(
                     Color32::from_rgb(52, 32, 38),
                     Color32::from_rgb(76, 42, 50),
                     Color32::from_rgb(242, 186, 192),
-                    paint_trash_icon,
+                    Icon::LuTrash2,
                 )
                 .on_hover_text(tr.btn_clear_tip)
                 .clicked()
@@ -393,17 +384,14 @@ pub fn show_library_panel(
             ui.horizontal(|ui| {
                 let (icon_rect, icon_resp) =
                     ui.allocate_exact_size(Vec2::new(20.0, 20.0), Sense::hover());
-                let search_t = hover_anim_t(
+                paint_animated_icon(
                     ui.ctx(),
-                    ui.scope_id().with("lib_search_anim"),
-                    icon_resp.hovered(),
-                    0.85,
-                );
-                paint_search_icon(
                     ui.painter(),
+                    ui.scope_id().with("lib_search_anim"),
                     icon_rect,
+                    Icon::LuSearch,
                     Color32::from_rgb(156, 174, 204),
-                    search_t,
+                    icon_resp.hovered(),
                 );
 
                 let clear_space = if filters.query.is_empty() { 4.0 } else { 30.0 };
@@ -419,12 +407,6 @@ pub fn show_library_panel(
                     let (clr_rect, clr_resp) =
                         ui.allocate_exact_size(Vec2::new(22.0, 22.0), Sense::click());
                     let clr_resp = clr_resp.on_hover_cursor(CursorIcon::PointingHand);
-                    let clr_t = hover_anim_t(
-                        ui.ctx(),
-                        ui.scope_id().with("lib_clear_search_anim"),
-                        clr_resp.hovered(),
-                        0.45,
-                    );
                     if clr_resp.hovered() {
                         ui.painter().rect_filled(
                             clr_rect,
@@ -432,11 +414,14 @@ pub fn show_library_panel(
                             Color32::from_rgb(52, 62, 82),
                         );
                     }
-                    paint_close_icon(
+                    paint_animated_icon(
+                        ui.ctx(),
                         ui.painter(),
+                        ui.scope_id().with("lib_clear_search_anim"),
                         clr_rect.shrink(3.5),
+                        Icon::LuX,
                         Color32::from_rgb(206, 216, 232),
-                        clr_t,
+                        clr_resp.hovered(),
                     );
                     if clr_resp.on_hover_text(tr.clear_search_tip).clicked() {
                         filters.query.clear();
@@ -812,12 +797,6 @@ fn show_cassette_card(
                 let (swatch_rect, swatch_resp) =
                     ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::click());
                 let swatch_resp = swatch_resp.on_hover_cursor(CursorIcon::PointingHand);
-                let pal_t = hover_anim_t(
-                    ui.ctx(),
-                    ui.scope_id().with(("card_palette_anim", album_idx)),
-                    swatch_resp.hovered(),
-                    0.75,
-                );
                 if swatch_resp.hovered() {
                     ui.painter().rect_filled(
                         swatch_rect,
@@ -825,11 +804,14 @@ fn show_cassette_card(
                         Color32::from_rgb(46, 56, 74),
                     );
                 }
-                paint_palette_icon(
+                paint_animated_icon(
+                    ui.ctx(),
                     ui.painter(),
+                    ui.scope_id().with(("card_palette_anim", album_idx)),
                     swatch_rect.shrink(1.5),
+                    Icon::LuPalette,
                     Color32::from_rgb(192, 204, 224),
-                    pal_t,
+                    swatch_resp.hovered(),
                 );
                 if swatch_resp
                     .on_hover_text(format!(
@@ -856,7 +838,7 @@ fn paint_icon_action_button(
     bg_idle: Color32,
     bg_hover: Color32,
     fg: Color32,
-    paint_icon: fn(&egui::Painter, egui::Rect, Color32, f32),
+    icon: Icon,
 ) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
     let resp = resp
@@ -864,11 +846,6 @@ fn paint_icon_action_button(
         .on_hover_cursor(CursorIcon::PointingHand);
 
     let enabled = ui.is_enabled();
-    let anim_t = if enabled {
-        hover_anim_t(ui.ctx(), ui.scope_id().with(id_salt), resp.hovered(), 0.7)
-    } else {
-        0.0
-    };
     let fill = if !enabled {
         bg_idle.gamma_multiply(0.55)
     } else if resp.hovered() {
@@ -898,7 +875,15 @@ fn paint_icon_action_button(
         egui::Pos2::new(rect.left() + 9.0, rect.top() + (height - 20.0) * 0.5),
         Vec2::new(20.0, 20.0),
     );
-    paint_icon(painter, icon_rect, ink, anim_t);
+    paint_animated_icon(
+        ui.ctx(),
+        painter,
+        ui.scope_id().with(id_salt),
+        icon_rect,
+        icon,
+        ink,
+        enabled && resp.hovered(),
+    );
 
     painter.text(
         egui::Pos2::new(icon_rect.right() + 7.0, rect.center().y),
@@ -1023,12 +1008,6 @@ fn show_active_tracklist(
     ui.horizontal(|ui| {
         let (chev_rect, chev_resp) = ui.allocate_exact_size(Vec2::new(20.0, 18.0), Sense::click());
         let chev_resp = chev_resp.on_hover_cursor(CursorIcon::PointingHand);
-        let chev_t = hover_anim_t(
-            ui.ctx(),
-            ui.scope_id().with("tracklist_chev_anim"),
-            chev_resp.hovered(),
-            0.55,
-        );
         if chev_resp.hovered() {
             ui.painter().rect_filled(
                 chev_rect,
@@ -1036,12 +1015,18 @@ fn show_active_tracklist(
                 Color32::from_rgb(46, 56, 74),
             );
         }
-        paint_chevron_icon(
+        paint_animated_icon(
+            ui.ctx(),
             ui.painter(),
+            ui.scope_id().with("tracklist_chev_anim"),
             chev_rect.shrink(1.5),
-            !visible,
+            if visible {
+                Icon::LuChevronDown
+            } else {
+                Icon::LuChevronUp
+            },
             Color32::from_rgb(206, 218, 238),
-            chev_t,
+            chev_resp.hovered(),
         );
         if chev_resp
             .on_hover_text(if visible {

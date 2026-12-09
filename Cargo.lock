@@ -209,6 +209,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "animateicons-core"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2ad5f21935f294d941c54c1a5fe6254cbc22d792a060ab5ca5730407187ebade"
+dependencies = [
+ "kurbo",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "animateicons-egui"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bcef3c426d67f11271a5cd0a9f707baef2e93bca554de0e4e467d3ad64650dae"
+dependencies = [
+ "animateicons-core",
+ "egui",
+ "kurbo",
+]
+
+[[package]]
 name = "anyhow"
 version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1262,6 +1283,7 @@ dependencies = [
 name = "ferriwalk"
 version = "0.1.0"
 dependencies = [
+ "animateicons-egui",
  "anyhow",
  "directories",
  "eframe",

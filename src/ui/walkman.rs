@@ -1,3 +1,4 @@
+use animateicons_egui::Icon;
 use egui::{
     Align2, Color32, CornerRadius, CursorIcon, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke,
     StrokeKind, TextureId, Ui, Vec2,
@@ -7,10 +8,7 @@ use crate::audio::{EQ_BAND_LABELS, EQ_MAX_DB, EQ_MIN_DB};
 use crate::i18n::Language;
 use crate::models::{Album, EqPreset, WalkmanPalette, WalkmanSkin, format_time};
 use crate::ui::cassette::{CassetteRenderParams, paint_cassette};
-use crate::ui::icons::{
-    TransportGlyph, hover_anim_t, paint_chevron_icon, paint_close_icon, paint_eq_icon,
-    paint_library_toggle_icon, paint_minimize_icon, paint_palette_icon, paint_transport_glyph,
-};
+use crate::ui::icons::{TransportGlyph, paint_animated_icon, paint_transport_glyph};
 
 /// Actions emitted by interacting with the Walkman hardware controls.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -280,19 +278,17 @@ fn paint_transport_buttons(
         } else {
             palette.button_text
         };
-        let anim_t = hover_anim_t(
-            ui.ctx(),
-            ui.scope_id().with(("transport_anim", i)),
-            response.hovered(),
-            0.55,
-        );
         paint_transport_glyph(
+            ui.ctx(),
             painter,
-            Pos2::new(draw_rect.center().x, draw_rect.top() + 13.0),
-            9.5,
+            ui.scope_id().with(("transport_anim", i)),
+            Rect::from_center_size(
+                Pos2::new(draw_rect.center().x, draw_rect.top() + 13.0),
+                Vec2::splat(13.5),
+            ),
             glyph,
             text_color,
-            anim_t,
+            response.hovered(),
         );
         painter.text(
             Pos2::new(draw_rect.center().x, draw_rect.top() + 27.0),
@@ -535,30 +531,35 @@ fn paint_header(
             Stroke::new(1.0_f32, palette.border_outer.gamma_multiply(0.65)),
             StrokeKind::Inside,
         );
-        let anim_t = hover_anim_t(
-            ui.ctx(),
-            ui.scope_id().with(("walkman_hdr_anim", idx)),
-            resp.hovered(),
-            0.6,
-        );
         let icon_rect = btn_rect.shrink(3.0);
-        match icon {
-            HeaderIcon::Close => paint_close_icon(painter, icon_rect, icon_color, anim_t),
-            HeaderIcon::Minimize => paint_minimize_icon(painter, icon_rect, icon_color, anim_t),
+        let ai_icon = match icon {
+            HeaderIcon::Close => Icon::LuX,
+            HeaderIcon::Minimize => Icon::LuMinus,
             HeaderIcon::Library => {
-                paint_library_toggle_icon(
-                    painter,
-                    btn_rect,
-                    state.library_visible,
-                    icon_color,
-                    anim_t,
-                );
+                if state.library_visible {
+                    Icon::LuPanelRightClose
+                } else {
+                    Icon::LuPanelRightOpen
+                }
             }
             HeaderIcon::Chevron => {
-                paint_chevron_icon(painter, icon_rect, state.bottom_visible, icon_color, anim_t);
+                if state.bottom_visible {
+                    Icon::LuChevronUp
+                } else {
+                    Icon::LuChevronDown
+                }
             }
-            HeaderIcon::Palette => paint_palette_icon(painter, icon_rect, icon_color, anim_t),
-        }
+            HeaderIcon::Palette => Icon::LuPalette,
+        };
+        paint_animated_icon(
+            ui.ctx(),
+            painter,
+            ui.scope_id().with(("walkman_hdr_anim", idx)),
+            icon_rect,
+            ai_icon,
+            icon_color,
+            resp.hovered(),
+        );
         if resp.clicked() {
             actions.push(action);
         }
@@ -1276,13 +1277,15 @@ fn paint_bottom_controls(
             Pos2::new(eq_rect.left() + 6.0, eq_rect.top() + 7.0),
             Vec2::new(18.0, 20.0),
         );
-        let eq_anim = hover_anim_t(
+        paint_animated_icon(
             ui.ctx(),
+            painter,
             ui.scope_id().with("toggle_eq_anim"),
+            icon_box,
+            Icon::HuSlidersVertical,
+            eq_ink,
             eq_resp.hovered(),
-            0.75,
         );
-        paint_eq_icon(painter, icon_box, eq_ink, eq_anim);
         painter.text(
             Pos2::new(icon_box.right() + 4.0, eq_rect.center().y),
             Align2::LEFT_CENTER,

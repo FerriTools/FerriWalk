@@ -13,6 +13,7 @@ categories = ["multimedia::audio", "gui"]
 [dependencies]
 eframe = "0.38.0"
 egui = "0.38.0"
+animateicons-egui = "0.1.2"
 rodio = { version = "0.23.0", default-features = false, features = ["playback", "symphonia-all"] }
 lofty = "0.26.0"
 walkdir = "3.1.0"

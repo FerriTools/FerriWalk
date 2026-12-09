@@ -518,9 +518,9 @@ pub const THIRD_PARTY_CREDITS: &[DependencyCredit] = &[
         url: "https://github.com/rust-random/rand",
     },
     DependencyCredit {
-        name: "AnimateIcons (Lucide / Hugeicons)",
-        license: "MIT / ISC",
-        purpose: "24x24 icon geometry & hover motion choreography",
-        url: "https://animateicons.in",
+        name: "animateicons-egui",
+        license: "MIT",
+        purpose: "Animated vector icons (Lucide & Hugeicons) for egui",
+        url: "https://github.com/vguardiola/animateicons-rs",
     },
 ];
