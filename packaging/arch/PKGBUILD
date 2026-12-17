@@ -7,12 +7,13 @@ arch=('x86_64')
 url="https://github.com/FerriTools/FerriWalk"
 license=('MIT')
 depends=('alsa-lib' 'gtk3' 'dbus' 'libglvnd')
-source=("ferriwalk" "ferriwalk.desktop" "LICENSE" "README.md")
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+source=("ferriwalk" "ferriwalk.desktop" "ferriwalk.png" "LICENSE" "README.md")
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   install -Dm755 "${srcdir}/ferriwalk" "${pkgdir}/usr/bin/ferriwalk"
   install -Dm644 "${srcdir}/ferriwalk.desktop" "${pkgdir}/usr/share/applications/ferriwalk.desktop"
+  install -Dm644 "${srcdir}/ferriwalk.png" "${pkgdir}/usr/share/icons/hicolor/512x512/apps/ferriwalk.png"
   install -Dm644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
   install -Dm644 "${srcdir}/README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
 }

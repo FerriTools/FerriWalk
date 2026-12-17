@@ -66,6 +66,7 @@ jobs:
           mkdir -p "dist" "staging/ferriwalk-${TAG}-x86_64-unknown-linux-gnu"
           cp target/release/ferriwalk "staging/ferriwalk-${TAG}-x86_64-unknown-linux-gnu/"
           cp packaging/ferriwalk.desktop "staging/ferriwalk-${TAG}-x86_64-unknown-linux-gnu/"
+          cp packaging/icons/ferriwalk.png "staging/ferriwalk-${TAG}-x86_64-unknown-linux-gnu/"
           cp README.md LICENSE "staging/ferriwalk-${TAG}-x86_64-unknown-linux-gnu/"
           tar -C staging -czf "dist/ferriwalk-${TAG}-x86_64-unknown-linux-gnu.tar.gz" \
             "ferriwalk-${TAG}-x86_64-unknown-linux-gnu"
@@ -127,6 +128,7 @@ jobs:
         run: |
           cp packaging/arch/PKGBUILD arch-build/PKGBUILD
           cp packaging/ferriwalk.desktop arch-build/ferriwalk.desktop
+          cp packaging/icons/ferriwalk.png arch-build/ferriwalk.png
           cp LICENSE README.md arch-build/
           chmod +x arch-build/ferriwalk
           sed -i "s/^pkgver=.*/pkgver=${PKG_VER}/" arch-build/PKGBUILD
@@ -187,6 +189,19 @@ jobs:
           cp "target/${TARGET}/release/ferriwalk" "${APP_DIR}/Contents/MacOS/ferriwalk"
           chmod +x "${APP_DIR}/Contents/MacOS/ferriwalk"
 
+          # Build AppIcon.icns from packaging/icons/ferriwalk.png
+          ICONSET_DIR="staging/AppIcon.iconset"
+          mkdir -p "${ICONSET_DIR}"
+          for sz in 16 32 128 256 512; do
+            sips -z "${sz}" "${sz}" packaging/icons/ferriwalk.png --out "${ICONSET_DIR}/icon_${sz}x${sz}.png" >/dev/null
+            sz2=$((sz * 2))
+            if [ "${sz2}" -le 512 ]; then
+              sips -z "${sz2}" "${sz2}" packaging/icons/ferriwalk.png --out "${ICONSET_DIR}/icon_${sz}x${sz}@2x.png" >/dev/null
+            fi
+          done
+          iconutil -c icns "${ICONSET_DIR}" -o "${APP_DIR}/Contents/Resources/AppIcon.icns"
+          rm -rf "${ICONSET_DIR}"
+
           cat > "${APP_DIR}/Contents/Info.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -206,6 +221,8 @@ jobs:
             <string>${VERSION}</string>
             <key>CFBundleExecutable</key>
             <string>ferriwalk</string>
+            <key>CFBundleIconFile</key>
+            <string>AppIcon</string>
             <key>CFBundlePackageType</key>
             <string>APPL</string>
             <key>LSMinimumSystemVersion</key>
@@ -269,6 +286,7 @@ jobs:
           $stage = "staging\ferriwalk-$tag-x86_64-pc-windows-msvc"
           New-Item -ItemType Directory -Force -Path $stage, "dist" | Out-Null
           Copy-Item "target\x86_64-pc-windows-msvc\release\ferriwalk.exe" $stage
+          Copy-Item "packaging\icons\ferriwalk.ico" $stage
           Copy-Item "README.md", "LICENSE" $stage
           Compress-Archive -Path "$stage\*" -DestinationPath "dist\ferriwalk-$tag-x86_64-pc-windows-msvc.zip" -Force
 

@@ -43,6 +43,7 @@ priority = "optional"
 assets = [
     ["target/release/ferriwalk", "usr/bin/", "755"],
     ["packaging/ferriwalk.desktop", "usr/share/applications/", "644"],
+    ["packaging/icons/ferriwalk.png", "usr/share/icons/hicolor/512x512/apps/", "644"],
     ["README.md", "usr/share/doc/ferriwalk/README.md", "644"],
     ["LICENSE", "usr/share/doc/ferriwalk/LICENSE", "644"],
 ]
@@ -51,6 +52,7 @@ assets = [
 assets = [
     { source = "target/release/ferriwalk", dest = "/usr/bin/ferriwalk", mode = "755" },
     { source = "packaging/ferriwalk.desktop", dest = "/usr/share/applications/ferriwalk.desktop", mode = "644" },
+    { source = "packaging/icons/ferriwalk.png", dest = "/usr/share/icons/hicolor/512x512/apps/ferriwalk.png", mode = "644" },
     { source = "README.md", dest = "/usr/share/doc/ferriwalk/README.md", mode = "644" },
     { source = "LICENSE", dest = "/usr/share/doc/ferriwalk/LICENSE", mode = "644" },
 ]
