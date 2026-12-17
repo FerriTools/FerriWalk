@@ -56,6 +56,23 @@ cd FerriWalk
 cargo run --release
 ```
 
+### macOS Notes
+
+- **Prebuilt releases** are provided for **Apple Silicon (`aarch64-apple-darwin`)** (macOS 11.0+). Because releases are ad-hoc signed rather than notarized with an Apple Developer certificate, macOS Gatekeeper may quarantine downloaded `.zip` archives. Remove the quarantine attribute before opening:
+
+  ```bash
+  xattr -cr FerriWalk.app
+  ```
+
+- **Intel Macs (`x86_64-apple-darwin`)** are not built by GitHub Actions releases, but you can build FerriWalk locally from source on an Intel Mac (or cross-compile from Apple Silicon with the `x86_64-apple-darwin` target):
+
+  ```bash
+  rustup target add x86_64-apple-darwin
+  MACOSX_DEPLOYMENT_TARGET=11.0 cargo build --release --target x86_64-apple-darwin
+  ```
+
+  The compiled binary will be at `target/x86_64-apple-darwin/release/ferriwalk`.
+
 ## Project Structure
 
 ```text

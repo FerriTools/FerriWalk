@@ -145,14 +145,11 @@ jobs:
           path: dist/*.pkg.tar.zst
 
   build-macos:
-    name: macOS (${{ matrix.target }})
+    name: macOS (Apple Silicon / aarch64)
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        target:
-          - aarch64-apple-darwin
-          - x86_64-apple-darwin
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      TARGET: aarch64-apple-darwin
     steps:
       - uses: actions/checkout@v7
 
@@ -171,20 +168,19 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: aarch64-apple-darwin
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: macos-${{ matrix.target }}
+          key: macos-aarch64-apple-darwin
 
       - name: Build macOS release binary
-        run: cargo build --release --target ${{ matrix.target }}
+        run: cargo build --release --target "${TARGET}"
 
-      - name: Package macOS .app bundle (.zip)
+      - name: Package & ad-hoc sign macOS .app bundle (.zip)
         env:
           TAG: ${{ steps.meta.outputs.tag }}
           VERSION: ${{ steps.meta.outputs.version }}
-          TARGET: ${{ matrix.target }}
         run: |
           APP_DIR="staging/FerriWalk.app"
           mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources" dist
@@ -196,6 +192,8 @@ jobs:
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
+            <key>CFBundleInfoDictionaryVersion</key>
+            <string>6.0</string>
             <key>CFBundleName</key>
             <string>FerriWalk</string>
             <key>CFBundleDisplayName</key>
@@ -210,19 +208,29 @@ jobs:
             <string>ferriwalk</string>
             <key>CFBundlePackageType</key>
             <string>APPL</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>11.0</string>
+            <key>NSPrincipalClass</key>
+            <string>NSApplication</string>
             <key>NSHighResolutionCapable</key>
+            <true/>
+            <key>NSSupportsAutomaticGraphicsSwitching</key>
             <true/>
           </dict>
           </plist>
           EOF
 
+          # Ad-hoc sign the complete .app bundle (required on Apple Silicon and modern macOS)
+          codesign --force --deep --sign - "${APP_DIR}"
+          codesign --verify --deep --strict "${APP_DIR}"
+
           cp README.md LICENSE staging/
-          (cd staging && zip -r "../dist/ferriwalk-${TAG}-${TARGET}.zip" FerriWalk.app README.md LICENSE)
+          ditto -c -k --sequesterRsrc staging "dist/ferriwalk-${TAG}-${TARGET}.zip"
 
       - name: Upload macOS package
         uses: actions/upload-artifact@v4
         with:
-          name: macos-${{ matrix.target }}
+          name: macos-aarch64-apple-darwin
           path: dist/*.zip
 
   build-windows:
