@@ -1,0 +1,13 @@
+{
+  "name": "ferriwalk",
+  "compatibility_date": "2026-12-19",
+  "assets": {
+    "directory": "./landing"
+  },
+  "routes": [
+    {
+      "pattern": "walk.ferritools.dev",
+      "custom_domain": true
+    }
+  ]
+}
